@@ -65,6 +65,28 @@ export const apiRequest = async (path, options = {}) => {
   return data;
 };
 
+export const initHelpdeskLogin = (email, password) =>
+  apiRequest('/helpdesk/auth/login-init', {
+    method: 'POST',
+    body: { email, password },
+  });
+
+export const verifyHelpdeskOtp = async (email, otp) => {
+  const res = await apiRequest('/helpdesk/auth/verify-otp', {
+    method: 'POST',
+    body: { email, otp },
+  });
+  const token = res?.token || res?.data?.token || '';
+  if (token) setStoredToken(token);
+  return res;
+};
+
+export const changeHelpdeskPassword = (currentPassword, newPassword) =>
+  apiRequest('/helpdesk/auth/change-password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  });
+
 export const loginUser = async (email, password) => {
   const res = await apiRequest('/user/login', {
     method: 'POST',

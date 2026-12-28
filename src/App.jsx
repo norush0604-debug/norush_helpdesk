@@ -15,6 +15,7 @@ import {
 import { getHelpdeskProfile, getHelpdeskStats, logoutUser } from './api/helpdeskApi';
 import { ROLE_META, formatINR } from './data/helpdeskCatalog';
 import AssociateLoginScreen from './components/AssociateLoginScreen';
+import ForcePasswordChangeScreen from './components/ForcePasswordChangeScreen';
 import HelpCenterView from './components/HelpCenterView';
 import TicketWorkspace from './components/TicketWorkspace';
 import RefundReturnDesk from './components/RefundReturnDesk';
@@ -42,7 +43,7 @@ export default function App() {
       const profileRes = await getHelpdeskProfile();
       const profile = profileRes?.data || null;
       setUser(profile);
-      if (profile) {
+      if (profile && !profile.requiresPasswordChange) {
         const statsRes = await getHelpdeskStats();
         setStats(statsRes?.data || null);
       }
@@ -100,6 +101,46 @@ export default function App() {
         <AssociateLoginScreen
           onAuthenticated={async (profile) => {
             setUser(profile);
+            if (profile && !profile.requiresPasswordChange) {
+              try {
+                const statsRes = await getHelpdeskStats();
+                setStats(statsRes?.data || null);
+              } catch {
+                // ignore
+              }
+              setActiveTab('tickets');
+              notify(`Welcome back, ${profile?.name || 'Associate'}`);
+            } else {
+              notify(
+                profile?.passwordChangeReason === 'expired_14_days'
+                  ? 'Your password expired after 14 days. Please set a new password.'
+                  : 'First login detected. Please set your permanent password.'
+              );
+            }
+          }}
+        />
+        {toast && (
+          <div className={`toast ${toast.isError ? 'error' : ''}`} role="status">
+            {toast.message}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  if (user.requiresPasswordChange) {
+    return (
+      <>
+        <ForcePasswordChangeScreen
+          user={user}
+          onLogout={handleLogout}
+          onPasswordUpdated={async (policy, msg) => {
+            const updatedUser = {
+              ...user,
+              ...(policy || {}),
+              requiresPasswordChange: false,
+            };
+            setUser(updatedUser);
             try {
               const statsRes = await getHelpdeskStats();
               setStats(statsRes?.data || null);
@@ -107,7 +148,7 @@ export default function App() {
               // ignore
             }
             setActiveTab('tickets');
-            notify(`Welcome back, ${profile?.name || 'Associate'}`);
+            notify(msg || 'Password updated! Valid for the next 14 days.');
           }}
         />
         {toast && (
@@ -214,6 +255,11 @@ export default function App() {
             </span>
           </div>
           <div className="topbar-actions">
+            {user.daysRemaining !== null && user.daysRemaining !== undefined && (
+              <span className={`badge ${user.daysRemaining <= 3 ? 'badge-amber' : 'badge-slate'}`}>
+                Password valid: {user.daysRemaining}d left
+              </span>
+            )}
             <span className={`badge ${roleMeta?.badgeClass || 'badge-emerald'}`}>
               {roleMeta?.label} · {user.email}
             </span>
