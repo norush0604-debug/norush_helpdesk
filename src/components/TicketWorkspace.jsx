@@ -51,7 +51,8 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
   const [showCreate, setShowCreate] = useState(false);
   const [recentOrders, setRecentOrders] = useState([]);
   const [newTicket, setNewTicket] = useState({
-    requesterRole: user?.primaryRole || 'user',
+    requesterRole: 'user',
+    requesterEmail: '',
     category: 'order_issue',
     priority: 'medium',
     orderId: '',
@@ -121,7 +122,8 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
       onNotify(`Ticket ${res?.data?.ticketNumber || ''} created successfully`);
       setShowCreate(false);
       setNewTicket({
-        requesterRole: user?.primaryRole || 'user',
+        requesterRole: 'user',
+        requesterEmail: '',
         category: 'order_issue',
         priority: 'medium',
         orderId: '',
@@ -188,7 +190,7 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
             <RefreshCw size={14} /> Refresh
           </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={openCreateModal}>
-            <Plus size={15} /> New Ticket
+            <Plus size={15} /> Log Caller Ticket
           </button>
         </div>
       </div>
@@ -473,8 +475,8 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="card-header">
               <div>
-                <h2>Raise a Support Ticket</h2>
-                <p>For Customers, Sellers, and Delivery Partners</p>
+                <h2>Log Caller Concern / Ticket</h2>
+                <p>Record an incoming query from a Customer, Seller, or Delivery Partner</p>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreate(false)}>
                 <X size={16} />
@@ -484,7 +486,7 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
               <form className="form-stack" onSubmit={handleCreateTicket}>
                 <div className="field-row">
                   <div className="field">
-                    <label>I am a</label>
+                    <label>Caller Type</label>
                     <select
                       className="select"
                       value={newTicket.requesterRole}
@@ -495,6 +497,18 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
                       <option value="delivery_partner">Delivery Partner</option>
                     </select>
                   </div>
+                  <div className="field">
+                    <label>Caller Email (optional)</label>
+                    <input
+                      type="email"
+                      className="input"
+                      placeholder="customer@email.com or store@norushh.com"
+                      value={newTicket.requesterEmail}
+                      onChange={(e) => setNewTicket((s) => ({ ...s, requesterEmail: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div className="field-row">
                   <div className="field">
                     <label>Priority</label>
                     <select
@@ -507,8 +521,6 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
                       ))}
                     </select>
                   </div>
-                </div>
-                <div className="field-row">
                   <div className="field">
                     <label>Issue Category</label>
                     <select
@@ -521,8 +533,9 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
                       ))}
                     </select>
                   </div>
-                  <div className="field">
-                    <label>Related Order (optional)</label>
+                </div>
+                <div className="field">
+                  <label>Related Order (optional)</label>
                     {recentOrders.length > 0 ? (
                       <select
                         className="select"
@@ -545,7 +558,6 @@ export default function TicketWorkspace({ user, onNotify, onQuickRefundReturn, o
                         onChange={(e) => setNewTicket((s) => ({ ...s, orderId: e.target.value }))}
                       />
                     )}
-                  </div>
                 </div>
                 <div className="field">
                   <label>Subject</label>

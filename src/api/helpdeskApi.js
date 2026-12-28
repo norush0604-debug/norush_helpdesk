@@ -133,3 +133,11 @@ export const createRefundOrReturn = (payload) =>
 
 export const updateRefundOrReturn = (id, payload) =>
   apiRequest(`/helpdesk/refund-returns/${id}`, { method: 'PATCH', body: payload });
+
+export const listSellerProfileRequests = (status = 'all') => {
+  const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+  return apiRequest(`/helpdesk/seller-profile-requests${qs}`);
+};
+
+export const reviewSellerProfileRequest = (id, payload) =>
+  apiRequest(`/helpdesk/seller-profile-requests/${id}`, { method: 'PATCH', body: payload });

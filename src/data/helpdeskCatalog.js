@@ -2,7 +2,8 @@ export const ROLE_META = {
   user: { label: 'Customer', badgeClass: 'badge-blue' },
   seller: { label: 'Seller', badgeClass: 'badge-purple' },
   delivery_partner: { label: 'Delivery Partner', badgeClass: 'badge-amber' },
-  admin: { label: 'Helpdesk Agent', badgeClass: 'badge-emerald' },
+  helpdesk: { label: 'Helpdesk Associate', badgeClass: 'badge-emerald' },
+  admin: { label: 'Admin', badgeClass: 'badge-emerald' },
 };
 
 export const TICKET_CATEGORIES = [

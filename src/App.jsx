@@ -5,27 +5,27 @@ import {
   Ticket,
   RotateCcw,
   PackageSearch,
-  LogIn,
+  UserCheck,
   LogOut,
   Menu,
   AlertTriangle,
-  CheckCircle2,
   IndianRupee,
   Clock,
 } from 'lucide-react';
 import { getHelpdeskProfile, getHelpdeskStats, logoutUser } from './api/helpdeskApi';
 import { ROLE_META, formatINR } from './data/helpdeskCatalog';
+import AssociateLoginScreen from './components/AssociateLoginScreen';
 import HelpCenterView from './components/HelpCenterView';
 import TicketWorkspace from './components/TicketWorkspace';
 import RefundReturnDesk from './components/RefundReturnDesk';
 import OrderActionDesk from './components/OrderActionDesk';
-import LoginModal from './components/LoginModal';
+import SellerProfileRequestsDesk from './components/SellerProfileRequestsDesk';
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [booting, setBooting] = useState(true);
   const [stats, setStats] = useState(null);
-  const [activeTab, setActiveTab] = useState('help-center');
-  const [showLogin, setShowLogin] = useState(false);
+  const [activeTab, setActiveTab] = useState('tickets');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [prefillOrder, setPrefillOrder] = useState(null);
   const [toast, setToast] = useState(null);
@@ -37,6 +37,7 @@ export default function App() {
   }, []);
 
   const loadSession = useCallback(async () => {
+    setBooting(true);
     try {
       const profileRes = await getHelpdeskProfile();
       const profile = profileRes?.data || null;
@@ -48,6 +49,8 @@ export default function App() {
     } catch {
       setUser(null);
       setStats(null);
+    } finally {
+      setBooting(false);
     }
   }, []);
 
@@ -67,11 +70,6 @@ export default function App() {
 
   const handleNavigate = (tab) => {
     setSidebarOpen(false);
-    if (tab !== 'help-center' && !user) {
-      setShowLogin(true);
-      notify('Please sign in to access tickets, orders, and refunds.');
-      return;
-    }
     setActiveTab(tab);
   };
 
@@ -84,11 +82,44 @@ export default function App() {
     await logoutUser();
     setUser(null);
     setStats(null);
-    setActiveTab('help-center');
+    setActiveTab('tickets');
     notify('Signed out of NoRush Helpdesk');
   };
 
-  const roleMeta = user ? (ROLE_META[user.primaryRole] || ROLE_META.user) : null;
+  if (booting) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#64748b' }}>
+        Loading NoRush Helpdesk...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <AssociateLoginScreen
+          onAuthenticated={async (profile) => {
+            setUser(profile);
+            try {
+              const statsRes = await getHelpdeskStats();
+              setStats(statsRes?.data || null);
+            } catch {
+              // ignore
+            }
+            setActiveTab('tickets');
+            notify(`Welcome back, ${profile?.name || 'Associate'}`);
+          }}
+        />
+        {toast && (
+          <div className={`toast ${toast.isError ? 'error' : ''}`} role="status">
+            {toast.message}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  const roleMeta = ROLE_META[user.primaryRole] || ROLE_META.helpdesk;
 
   return (
     <div className="app-shell">
@@ -97,36 +128,39 @@ export default function App() {
           <div className="brand-mark"><Headphones size={20} /></div>
           <div className="brand-copy">
             <strong>NoRush Helpdesk</strong>
-            <small>{user?.isAgent ? 'Agent Resolution Desk' : 'Support & Returns'}</small>
+            <small>{user.associateCode || 'Associate Desk'}</small>
           </div>
         </div>
 
-        <div className="nav-section-label">Support Portal</div>
-        <button
-          type="button"
-          className={`nav-item ${activeTab === 'help-center' ? 'active' : ''}`}
-          onClick={() => handleNavigate('help-center')}
-        >
-          <BookOpen size={17} /> Help Center &amp; Guides
-        </button>
+        <div className="nav-section-label">Support Queues</div>
         <button
           type="button"
           className={`nav-item ${activeTab === 'tickets' ? 'active' : ''}`}
           onClick={() => handleNavigate('tickets')}
         >
-          <Ticket size={17} /> {user?.isAgent ? 'Ticket Queue' : 'My Tickets'}
+          <Ticket size={17} /> Ticket Queue
           {stats?.openTickets > 0 && <span className="nav-count">{stats.openTickets}</span>}
         </button>
+        <button
+          type="button"
+          className={`nav-item ${activeTab === 'seller-requests' ? 'active' : ''}`}
+          onClick={() => handleNavigate('seller-requests')}
+        >
+          <UserCheck size={17} /> Seller Profile Requests
+          {stats?.pendingSellerProfileRequests > 0 && (
+            <span className="nav-count">{stats.pendingSellerProfileRequests}</span>
+          )}
+        </button>
 
-        <div className="nav-section-label">Resolution Line</div>
+        <div className="nav-section-label">Resolution Desk</div>
         <button
           type="button"
           className={`nav-item ${activeTab === 'refunds' ? 'active' : ''}`}
           onClick={() => handleNavigate('refunds')}
         >
           <RotateCcw size={17} /> Refunds &amp; Returns
-          {(stats?.pendingRefundReturns || stats?.activeRefundReturns) > 0 && (
-            <span className="nav-count">{stats.pendingRefundReturns || stats.activeRefundReturns}</span>
+          {stats?.pendingRefundReturns > 0 && (
+            <span className="nav-count">{stats.pendingRefundReturns}</span>
           )}
         </button>
         <button
@@ -137,25 +171,26 @@ export default function App() {
           <PackageSearch size={17} /> Order Action Desk
         </button>
 
+        <div className="nav-section-label">Reference</div>
+        <button
+          type="button"
+          className={`nav-item ${activeTab === 'help-center' ? 'active' : ''}`}
+          onClick={() => handleNavigate('help-center')}
+        >
+          <BookOpen size={17} /> SOP &amp; Policy Guides
+        </button>
+
         <div className="sidebar-footer">
-          {user ? (
-            <>
-              <div className="user-pill">
-                <div className="user-avatar">{(user.name || 'U').charAt(0).toUpperCase()}</div>
-                <div style={{ minWidth: 0 }}>
-                  <strong>{user.name}</strong>
-                  <small>{roleMeta?.label}</small>
-                </div>
-              </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout} style={{ width: '100%' }}>
-                <LogOut size={14} /> Sign Out
-              </button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowLogin(true)} style={{ width: '100%' }}>
-              <LogIn size={14} /> Sign In
-            </button>
-          )}
+          <div className="user-pill">
+            <div className="user-avatar">{(user.name || 'A').charAt(0).toUpperCase()}</div>
+            <div style={{ minWidth: 0 }}>
+              <strong>{user.name}</strong>
+              <small>{user.department || roleMeta?.label}</small>
+            </div>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout} style={{ width: '100%' }}>
+            <LogOut size={14} /> Sign Out
+          </button>
         </div>
       </aside>
 
@@ -171,27 +206,22 @@ export default function App() {
               <Menu size={16} />
             </button>
             <span className="topbar-title">
-              {activeTab === 'help-center' && 'Help Center & Knowledge Base'}
-              {activeTab === 'tickets' && (user?.isAgent ? 'Helpdesk Ticket Queue' : 'My Support Tickets')}
+              {activeTab === 'tickets' && 'Unified Ticket Queue (Users, Sellers & Delivery Partners)'}
+              {activeTab === 'seller-requests' && 'Seller Profile Change Requests'}
               {activeTab === 'refunds' && 'Refunds, Returns & Replacements'}
-              {activeTab === 'orders' && 'Order Lookup & Action Desk'}
+              {activeTab === 'orders' && 'Order Lookup & Helpdesk Action Desk'}
+              {activeTab === 'help-center' && 'Associate SOP & Policy Guides'}
             </span>
           </div>
           <div className="topbar-actions">
-            {user ? (
-              <span className={`badge ${roleMeta?.badgeClass || 'badge-slate'}`}>
-                {roleMeta?.label} · {user.email}
-              </span>
-            ) : (
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowLogin(true)}>
-                <LogIn size={14} /> Sign In
-              </button>
-            )}
+            <span className={`badge ${roleMeta?.badgeClass || 'badge-emerald'}`}>
+              {roleMeta?.label} · {user.email}
+            </span>
           </div>
         </header>
 
         <main className="page-wrap">
-          {user && stats && (
+          {stats && (
             <section className="stats-grid">
               <div className="stat-card">
                 <div className="stat-card-top">
@@ -200,28 +230,26 @@ export default function App() {
                 </div>
                 <strong>{stats.openTickets || 0}</strong>
                 <small>
-                  {stats.isAgent
-                    ? `Users: ${stats.byRole?.user || 0} · Sellers: ${stats.byRole?.seller || 0} · Riders: ${stats.byRole?.delivery_partner || 0}`
-                    : `${stats.totalTickets || 0} total tickets submitted`}
+                  Users: {stats.byRole?.user || 0} · Sellers: {stats.byRole?.seller || 0} · Riders: {stats.byRole?.delivery_partner || 0}
                 </small>
               </div>
 
               <div className="stat-card">
                 <div className="stat-card-top">
-                  <span>{stats.isAgent ? 'Urgent / Escalated' : 'Resolved Tickets'}</span>
-                  {stats.isAgent ? <AlertTriangle size={16} color="#dc2626" /> : <CheckCircle2 size={16} color="#0f766e" />}
+                  <span>Pending Seller Requests</span>
+                  <UserCheck size={16} color="#7c3aed" />
                 </div>
-                <strong>{stats.isAgent ? (stats.urgentOrEscalated || 0) : (stats.resolvedTickets || 0)}</strong>
-                <small>{stats.isAgent ? `${stats.inProgressTickets || 0} currently in progress` : 'Completed support cases'}</small>
+                <strong>{stats.pendingSellerProfileRequests || 0}</strong>
+                <small>{stats.urgentOrEscalated || 0} urgent / escalated tickets</small>
               </div>
 
               <div className="stat-card">
                 <div className="stat-card-top">
-                  <span>{stats.isAgent ? 'Pending Refunds / Returns' : 'Active Refund / Returns'}</span>
+                  <span>Pending Refunds / Returns</span>
                   <RotateCcw size={16} color="#4f46e5" />
                 </div>
-                <strong>{stats.isAgent ? (stats.pendingRefundReturns || 0) : (stats.activeRefundReturns || 0)}</strong>
-                <small>{stats.isAgent ? `${stats.totalReturns || 0} total return/replacement requests` : 'In progress'}</small>
+                <strong>{stats.pendingRefundReturns || 0}</strong>
+                <small>{stats.totalReturns || 0} return/replacement requests</small>
               </div>
 
               <div className="stat-card">
@@ -229,21 +257,13 @@ export default function App() {
                   <span>Total Refunded</span>
                   <IndianRupee size={16} color="#0f766e" />
                 </div>
-                <strong>{formatINR(stats.isAgent ? stats.totalRefunded : stats.refundedAmount)}</strong>
+                <strong>{formatINR(stats.totalRefunded)}</strong>
                 <small>Processed via Razorpay digital refunds</small>
               </div>
             </section>
           )}
 
-          {activeTab === 'help-center' && (
-            <HelpCenterView
-              user={user}
-              onOpenLogin={() => setShowLogin(true)}
-              onNavigate={handleNavigate}
-            />
-          )}
-
-          {activeTab === 'tickets' && user && (
+          {activeTab === 'tickets' && (
             <TicketWorkspace
               user={user}
               onNotify={notify}
@@ -252,7 +272,14 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'refunds' && user && (
+          {activeTab === 'seller-requests' && (
+            <SellerProfileRequestsDesk
+              onNotify={notify}
+              onStatsChange={refreshStats}
+            />
+          )}
+
+          {activeTab === 'refunds' && (
             <RefundReturnDesk
               user={user}
               prefillOrder={prefillOrder}
@@ -262,7 +289,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'orders' && user && (
+          {activeTab === 'orders' && (
             <OrderActionDesk
               user={user}
               onNotify={notify}
@@ -270,20 +297,16 @@ export default function App() {
               onStatsChange={refreshStats}
             />
           )}
+
+          {activeTab === 'help-center' && (
+            <HelpCenterView
+              user={user}
+              onOpenLogin={() => {}}
+              onNavigate={handleNavigate}
+            />
+          )}
         </main>
       </div>
-
-      {showLogin && (
-        <LoginModal
-          onClose={() => setShowLogin(false)}
-          onSuccess={async () => {
-            setShowLogin(false);
-            await loadSession();
-            setActiveTab('tickets');
-            notify('Signed in to NoRush Helpdesk');
-          }}
-        />
-      )}
 
       {toast && (
         <div className={`toast ${toast.isError ? 'error' : ''}`} role="status">
